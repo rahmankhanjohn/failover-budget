@@ -93,18 +93,61 @@ mobile link. That is a baseline transport error rate, and it is the reason a
 false-failure threshold cannot be set at zero: detection configs must sit above
 the link's own noise floor.
 
+### Query load, TTL 600 against TTL 60
+
+Measured on 2026-12-10. One resolver (dnsmasq on the client at 127.0.0.1:5354)
+queried the drill hostname once per second for 600 s windows: 5 windows at TTL
+600 and 5 at TTL 60, with the TTL verified on both authorities before every
+window. The client issued 600 queries in every window, so the offered load was
+identical across both arms.
+
+| Arm | Authority queries per 604 s window | Resolver queries in the arm |
+|---|---|---|
+| TTL 600 | 0, 0, 0, 1, 1 | 5 |
+| TTL 60 | 1, 9, 9, 9, 9 | 41 |
+
+The resolver refreshed **once per TTL in both arms**: 60 s intervals at TTL 60
+and 600 s at TTL 600. The measured query-rate ratio is **8.1x** on an
+equal-window basis (41 queries against 5, both arms the same length) and 8.5x on
+a first-to-last basis. It is not the arithmetic 10x, and the difference is
+explained below rather than rounded away.
+
+Caveats that must travel with these numbers:
+
+- A 604 s window against a 600 s periodic event catches the refresh only if the
+  boundary falls inside it, so the per-window count at TTL 600 is a
+  phase-dependent 0 or 1. The arm total, not the per-window count, is the
+  estimator to use.
+- The resolver was meant to be restarted cold at each window start and never
+  was, so its cache carried across windows. That makes this a steady-state
+  measurement, which is the quantity wanted, but no window contains its own
+  fill.
+- The roughly 20 s gaps between windows, where the client was not querying,
+  absorbed a few expiries in both arms and lengthen the TTL 600 intervals to
+  622-623 s. The gaps are a property of the load generator, not the resolver.
+- 10 of the 57 authority log lines are the TTL verification dig from the
+  orchestrating host, not resolver traffic. All ten fell outside their counting
+  window, so the window counts were never contaminated. Verified by recounting
+  every window with resolver-only queries.
+
 ## What is not yet measured
 
 Stated explicitly rather than left implicit:
 
-- **Public resolver distribution.** The testbed is built and the delegation is
-  live - Quad9, Cloudflare, Google and OpenDNS all resolve the drill hostname at
-  TTL 60 - but the 20-run series per resolver has not been completed, so no
-  median or p95 exists. **Do not quote any public-resolver percentile.**
-- **CPE TTL clamping.** dnsmasq (default and `min-cache-ttl=300`) and Unbound
-  (`cache-min-ttl=60`) are configured and working, but the clamp runs are not
-  collected.
-- **TTL 600 versus TTL 60 with query load.** Not run.
+- **Public resolver distribution.** Measured: 4 operators, 20 final runs each
+  (80 runs, plus 5 validation runs per operator), zero failures. The medians
+  agree within 31 ms at about 47.1 s: Quad9 47.109 s, Cloudflare 47.140 s,
+  Google 47.120 s, OpenDNS 47.121 s. What is still open is DoH from the Dhaka
+  office, which needs a publicly delegated subdomain that has not been supplied
+  yet. **Do not quote a DoH percentile until that run exists.**
+- **CPE TTL clamping.** Measured: dnsmasq default 42.667 s (n=20) and dnsmasq
+  with `min-cache-ttl=300` 42.867 s (n=20) landed within 0.2 s of each other, so
+  the clamp never bound - the holder had already expired before the flip landed.
+  Unbound with `cache-min-ttl:60` (n=24) measured 29.135 s on the same authority
+  and the same TTL. Clamping is reported here only because it was measured.
+- **TTL 600 versus TTL 60 with query load.** Measured, see the section above.
+  What is still open is the same window from a second vantage and from a second
+  resolver implementation.
 - **Real production use.** None. This is a lab drill on a throwaway zone. No
   production failover figure appears anywhere in this repository, and none should
   be inferred from the lab numbers above.
