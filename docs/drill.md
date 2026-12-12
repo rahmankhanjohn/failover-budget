@@ -30,7 +30,7 @@ Expected: the primary IP with your configured TTL. Write down the TTL and the an
 failover-budget --measure-cache yourapp.example.com --resolver <user-resolver-IP>
 ```
 
-Expected: the real cache hold of the resolver your users actually use. This is your cache_propagation term, observed rather than guessed.
+Expected: the real cache hold of the resolver your users actually use. This is your Cache holdover term, observed rather than guessed.
 
 ### 2. Start the clock and kill the primary
 
@@ -54,7 +54,7 @@ while ($true) { "$(Get-Date -Format HH:mm:ss) $((Resolve-DnsName yourapp.example
 
 Expected: the old IP repeats until the TTL expires, then the new IP appears. The timestamp of the first new answer is `T1`.
 
-**T1 minus T0 is your remaining_ttl term, observed.**
+**T1 minus T0 is your Address memory term, observed.**
 
 ### 4. Watch clients stop hitting the dead site
 
@@ -66,7 +66,7 @@ tcpdump -ni any host <old-ip> and not port 22
 
 Expected: connections to the old IP continue after `T1` (client caches live past the resolver answer). They stop at `T2`.
 
-**T2 minus T1 is your cache_propagation term, observed.**
+**T2 minus T1 is your Cache holdover term, observed.**
 
 ### 5. Measure first client success
 
@@ -103,9 +103,9 @@ One line in the drill log (template below). One page per drill. Compare across q
 
 | Observation | Dominant term | First lever |
 |---|---|---|
-| T1-T0 close to full TTL | remaining_ttl | Shorten TTL on this record; measure query-load cost first |
-| T2-T1 large even with short TTL | cache_propagation | Find resolvers that ignore TTL; consider anycast for the routing layer |
-| T3-T2 long after DNS flipped | probe_detection or app | Check LB demote time in logs; verify shallow health check |
+| T1-T0 close to full TTL | Address memory | Shorten TTL on this record; measure query-load cost first |
+| T2-T1 large even with short TTL | Cache holdover | Find resolvers that ignore TTL; consider anycast for the routing layer |
+| T3-T2 long after DNS flipped | Probe detection or app | Check LB demote time in logs; verify shallow health check |
 | Flip never happened | not a DNS problem | Health check never demoted: loosen fall threshold or fix probe target |
 
 ## What your recovery number means for your SLO
@@ -129,6 +129,26 @@ Cutting TTL — usually the largest term — shrinks recovery and raises the num
 **Error budget:** the allowable unreliability derived from your SLO. 99.9% availability leaves 0.1% (526 minutes per year) of error budget. If you burn through it, you pause feature work to fix reliability.
 
 **How the failover budget maps to SRE:** your measured user-visible recovery is the SLI. Your availability target is the SLO. The number of failovers you can afford per year is your error budget in practice. The drill measures the SLI; the log tracks the trend against the SLO.
+
+## Three things this drill will not tell you
+
+Measured on a three-VM lab, a throwaway zone, and roughly 700 recoveries across
+nine vantage and client paths. The numbers are in
+[MEASURED.md](MEASURED.md); these are the three procedural lessons.
+
+**1. Hold the failover past the TTL.** If you restore the primary before the
+client's cache expires, the client re-resolves to a healthy primary and you
+measure a restore, not a failover. At TTL 600 the restore landed at t0 + 90 s and
+the client's cache had 524 s still to run, so `T1` and `T3` never appeared and the
+run recorded nothing. Derive the hold from the TTL, do not hardcode it.
+
+**2. Flip every authority.** With two nameservers, a resolver that picks the
+un-flipped one gets a stale answer and the run is confounded. Flip both, log each
+result separately, and read both before you count a run.
+
+**3. Use a fresh hostname per drill.** A hostname you have drilled before still
+holds a cache entry from last time, and the entry does not care that the drill is
+new. One record per run, deleted after.
 
 ## Restore
 
