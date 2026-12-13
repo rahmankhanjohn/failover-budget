@@ -34,20 +34,21 @@ hotspot.
 
 | Run | Detection | DNS applied | Address memory | Decision to new answer | Client-visible recovery | Post-DNS tail |
 |---|---|---|---|---|---|---|
-| r010 | 11.326 s | 0.006 s | 51.413 s of 60 s | 51.888 s | 63.220 s | 0.000 s |
+| rerun-kp02 | 12.492 s | 0.342 s | 43.059 s of 60 s | 43.934 s | 56.426 s | 0.000 s |
 
 ### End-to-end runs, fresh-connection client
 
 | Run | Detection | DNS applied | Address memory | Decision to new answer | Client-visible recovery | Post-DNS tail |
 |---|---|---|---|---|---|---|
-| r011 | 10.696 s | 0.006 s | 50.688 s of 60 s | 51.158 s | 61.860 s | 0.000 s |
+| rerun-fr02 | 12.486 s | 0.344 s | 42.700 s of 60 s | 43.525 s | 56.011 s | 0.000 s |
 
-**Reading:** detection is 11-12 s and the authoritative write takes 6 ms. The
-address memory term is 51 s of a 60 s TTL, and the client-visible recovery is 63 s.
-So **roughly 80% of user-visible recovery is DNS holdover, not detection.**
+**Reading:** detection is 12-13 s and the authoritative write takes a few hundred
+milliseconds. The address memory term is 43 s of a 60 s TTL, and the
+client-visible recovery is 56 s. So **roughly 76% of user-visible recovery is DNS
+holdover, not detection.**
 
-Keep-alive versus fresh connection changed recovery by 1.4 s, which is within the
-noise of a single sample each. That is a genuine finding, not a null result: with
+Keep-alive versus fresh connection changed recovery by 0.4 s on the paired rerun,
+which is within the noise of one run each. That is a genuine finding, not a null result: with
 a 60 s TTL, DNS is the bottleneck and connection reuse cannot dominate it. It does
 *not* generalise to long TTLs, where a long-lived connection would keep serving a
 dead address well past the DNS change.
@@ -90,7 +91,7 @@ That single run has since been replicated. See the mobile series below.
 | r020 | 12.470 s |
 | v2 | 12.490 s |
 | v3 | 14.560 s |
-| r010 / r011 | 11.3 / 10.7 s |
+| rerun-kp02 / rerun-fr02 | 12.5 / 12.5 s |
 
 Five independent runs put detection between 10.7 and 14.6 s, with four of five in
 11-12.5 s. The controller configuration is a 5 s interval and a 3-failure
@@ -324,9 +325,9 @@ Stated explicitly rather than left implicit:
 ## Method notes that cost time to learn
 
 1. **Measure cache age, never assume the TTL.** The remaining-address-memory
-   formula is `max(0, t_seed + configured_ttl - t_dns_update)`. In r010 the
-   assumed TTL was 60 s and the measured age left 51.4 s. Assuming the full TTL
-   overstates recovery by 17%.
+   formula is `max(0, t_seed + configured_ttl - t_dns_update)`. In rerun-kp02 the
+   assumed TTL was 60 s and the measured age left 43.1 s. Assuming the full TTL
+   overstates recovery by 39%.
 2. **Record clock offsets between hosts.** In one run all three VMs were 2.5 s
    apart from the controlling host. Without a measured offset, the detection and
    the client-view numbers cannot be joined on one axis.

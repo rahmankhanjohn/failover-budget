@@ -24,9 +24,9 @@ Most teams believe their failover takes thirty seconds because the load balancer
 
 ```mermaid
 flowchart LR
-    A["Probe detection<br/>11.3s<br/>5s interval x 3 failures"] --> B["Address memory<br/>51.4s of 60s<br/>TTL left when record changed"]
+    A["Probe detection<br/>12.5s<br/>5s interval x 3 failures"] --> B["Address memory<br/>43.1s of 60s<br/>TTL left when record changed"]
     B --> C["Cache holdover<br/>0ms<br/>new answer to first 200"]
-    C --> D["User-visible recovery<br/>63.2s<br/>not the 11.3s the console reports"]
+    C --> D["User-visible recovery<br/>56.4s<br/>not the 12.5s the console reports"]
 
     style A fill:#27ae60,stroke:#145a32,color:#ffffff
     style B fill:#e74c3c,stroke:#922b21,color:#ffffff,stroke-width:3px
@@ -34,9 +34,9 @@ flowchart LR
     style D fill:#34495e,stroke:#1c2833,color:#ffffff,stroke-width:3px
 ```
 
-Those four numbers are measured, not modelled: run `r010`, 2 December 2026, one
+Those four numbers are measured, not modelled: run `rerun-kp02`, 13 December 2026, one
 client, both authorities flipped, every timestamp taken from a raw log. The TTL
-term is 81% of the answer in that run. **The term that dominates is the one nobody
+term is 76% of the answer in that run. **The term that dominates is the one nobody
 instruments.**
 
 ## The evidence
@@ -52,7 +52,7 @@ Headline findings:
 |---|---|
 | Post-DNS tail (cache holdover) | **0.000 s in every run of every path** |
 | Public resolver medians, four operators, 80 runs | agree within 31 ms at 47.1 s |
-| Address memory in a 60 s TTL run | 51.4 s, not 60 s |
+| Address memory in a 60 s TTL run | 43.1 s, not 60 s |
 | TTL 600 against TTL 60, 20 runs each | 524.5 s against 44.2 s, a measured 11.9x |
 | Query load, TTL 60 against 600 | measured 8.1x, not the arithmetic 10x |
 | Google DoH against local resolver, TTL 60 | 14.1 s against 44.2 s |
@@ -232,7 +232,7 @@ python3 failover_budget.py --ttl 300 && echo ok || echo "failover budget blown"
 
 **Probe detection.** How long before the load balancer notices the failure. Probe interval times fall threshold. Tune both in the pool monitor config (`inter 5s fall 3 rise 2` is a common shape).
 
-**Address memory.** The TTL still outstanding when the record changes. Worst case is the full TTL: failure strikes just after a resolver cached the answer, and clients keep landing on the dead site until the record expires. Measured on this lab at 51.4 s of a declared 60 s, because the cache had already held the address for 8.6 s when the flip landed. Shorten TTL on critical records or accept the budget.
+**Address memory.** The TTL still outstanding when the record changes. Worst case is the full TTL: failure strikes just after a resolver cached the answer, and clients keep landing on the dead site until the record expires. Measured on this lab at 43.1 s of a declared 60 s, because the cache had already held the address for 16.9 s when the flip landed. Shorten TTL on critical records or accept the budget.
 
 **Cache holdover.** Resolvers and clients that do not honour TTL cleanly, plus positive and negative caching layers you do not control. Measure it with a packet capture after TTL expiry rather than guessing. This lab measured it at 0.000 s in every run of every path, which is the single most useful number in the repository: once the resolver's answer changes, the client is served immediately.
 
