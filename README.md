@@ -240,6 +240,58 @@ Exit code 0 = within target, 1 = over target. Script it:
 python3 failover_budget.py --ttl 300 && echo ok || echo "failover budget blown"
 ```
 
+## Budget examples
+
+### Within target
+
+Exit code: `0`.
+
+```bash
+python3 failover_budget.py --ttl 30 --target 60 --cache-propagation 0 --json
+```
+
+```json
+{
+  "probe_detection_seconds": 15.0,
+  "remaining_ttl_seconds": 30.0,
+  "cache_propagation_seconds": 0.0,
+  "user_visible_recovery_seconds": 45.0,
+  "target_seconds": 60.0,
+  "verdict": "WITHIN_TARGET"
+}
+```
+
+### Over target
+
+Exit code: `1`.
+
+```bash
+python3 failover_budget.py --ttl 60 --target 60 --cache-propagation 0 --json
+```
+
+```json
+{
+  "probe_detection_seconds": 15.0,
+  "remaining_ttl_seconds": 60.0,
+  "cache_propagation_seconds": 0.0,
+  "user_visible_recovery_seconds": 75.0,
+  "target_seconds": 60.0,
+  "verdict": "OVER_TARGET"
+}
+```
+
+### Cache holdover dominates with a 600-second TTL
+
+Exit code: `1`. The calculation date reflects the day you run the command.
+
+```bash
+python3 failover_budget.py --ttl 600 --target 60 --cache-propagation 900 --report
+```
+
+```text
+Failover budget: 25m 15s user-visible recovery against a 1m 0s target (over target by 24m 15s). Breakdown: probe 15s, address memory 10m 0s, cache holdover 15m 0s. Top suggestion: Cache holdover is 59% of the budget. Run --measure-cache against your users' resolver to replace the guess with a number. Calculated 2026-12-13. Tool: https://github.com/rahmankhanjohn/failover-budget
+```
+
 ## What each term means
 
 **Probe detection.** How long before the load balancer notices the failure. Probe interval times fall threshold. Tune both in the pool monitor config (`inter 5s fall 3 rise 2` is a common shape).
