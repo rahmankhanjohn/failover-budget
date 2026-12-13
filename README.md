@@ -10,7 +10,6 @@
 ![Tests: 35](https://img.shields.io/badge/tests-35%20passing-brightgreen.svg)
 ![Release: v1.6](https://img.shields.io/badge/release-v1.6-blue.svg)
 [![GitHub stars](https://img.shields.io/github/stars/rahmankhanjohn/failover-budget?style=social)](https://github.com/rahmankhanjohn/failover-budget/stargazers)
-[![Sponsor](https://img.shields.io/badge/Sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/rahmankhanjohn)
 [![Last commit](https://img.shields.io/github/last-commit/rahmankhanjohn/failover-budget/main)](https://github.com/rahmankhanjohn/failover-budget/commits/main)
 [![Good first issues](https://img.shields.io/github/issues-search/rahmankhanjohn/failover-budget?label=good%20first%20issues&query=label%3A%22good%20first%20issue%22)](https://github.com/rahmankhanjohn/failover-budget/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 [![Help wanted](https://img.shields.io/github/issues-search/rahmankhanjohn/failover-budget?label=help%20wanted&query=label%3A%22help%20wanted%22)](https://github.com/rahmankhanjohn/failover-budget/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
@@ -25,7 +24,6 @@ Measure what DNS and GSLB failover actually costs, in the only unit that matters
 
 - Ask a question or propose a measurement in [Discussions](https://github.com/rahmankhanjohn/failover-budget/discussions).
 - Pick up a [good first issue](https://github.com/rahmankhanjohn/failover-budget/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and read [CONTRIBUTING.md](CONTRIBUTING.md).
-- If this tool protects a budget you care about, [sponsor](https://github.com/sponsors/rahmankhanjohn) the work.
 - Read [.github/CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md) before joining in.
 
 ```
