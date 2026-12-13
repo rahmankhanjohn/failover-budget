@@ -7,10 +7,10 @@
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
-![Tests: 34](https://img.shields.io/badge/tests-34%20passing-brightgreen.svg)
+![Tests: 35](https://img.shields.io/badge/tests-35%20passing-brightgreen.svg)
 ![Release: v1.6](https://img.shields.io/badge/release-v1.6-blue.svg)
-![GitHub stars](https://github.com/rahmankhanjohn/failover-budget?style=social)
-![Last commit](https://github.com/rahmankhanjohn/failover-budget)
+[![GitHub stars](https://img.shields.io/github/stars/rahmankhanjohn/failover-budget?style=social)](https://github.com/rahmankhanjohn/failover-budget/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/rahmankhanjohn/failover-budget/main)](https://github.com/rahmankhanjohn/failover-budget/commits/main)
 
 Measure what DNS and GSLB failover actually costs, in the only unit that matters: what your users experience.
 
