@@ -11,7 +11,7 @@ A single-file Python CLI that calculates the DNS and GSLB failover budget: probe
 ```
 git clone https://github.com/rahmankhanjohn/failover-budget.git
 cd failover-budget
-python -m unittest test_failover_budget -v
+python -m unittest discover -p "test_*.py" -v
 ```
 
 All tests should pass on Python 3.9 or newer. No install step.
@@ -30,7 +30,7 @@ All tests should pass on Python 3.9 or newer. No install step.
 1. Fork the repository.
 2. Create a branch: `git checkout -b feat/your-change`.
 3. Make your change. Add or update tests.
-4. Run the full suite: `python -m unittest test_failover_budget -v`.
+4. Run the full suite: `python -m unittest discover -p "test_*.py" -v`.
 5. Run the smoke tests: `python failover_budget.py --ttl 600 --target 60 --report`.
 6. Open a pull request with a short description of what you changed and why.
 
@@ -58,4 +58,4 @@ Open a GitHub issue with:
 
 ## Code of conduct
 
-Be direct, be specific, be kind. This is a tool for operators who are already having a hard quarter. Don't make them work harder to use it.
+Read [.github/CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md). Be direct, be specific, be kind. This is a tool for operators who are already having a hard quarter. Don't make them work harder to use it.

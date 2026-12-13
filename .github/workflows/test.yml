@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Run tests
-        run: python -m unittest test_failover_budget -v
+        run: python -m unittest discover -p "test_*.py" -v
       - name: Smoke test (budget)
         run: python failover_budget.py --probe-interval 5 --fall-threshold 3 --ttl 600 --cache-propagation 60 --target 60 --json || true
       - name: Smoke test (report)
