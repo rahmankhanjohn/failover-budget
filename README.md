@@ -8,7 +8,7 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 ![Tests: 53](https://img.shields.io/badge/tests-53%20passing-brightgreen.svg)
-![Release: v1.6](https://img.shields.io/badge/release-v1.6-blue.svg)
+![Release: v1.7](https://img.shields.io/badge/release-v1.7-blue.svg)
 [![GitHub stars](https://img.shields.io/github/stars/rahmankhanjohn/failover-budget?style=social)](https://github.com/rahmankhanjohn/failover-budget/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/rahmankhanjohn/failover-budget/main)](https://github.com/rahmankhanjohn/failover-budget/commits/main)
 [![Good first issues](https://img.shields.io/github/issues-search/rahmankhanjohn/failover-budget?label=good%20first%20issues&query=label%3A%22good%20first%20issue%22)](https://github.com/rahmankhanjohn/failover-budget/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
