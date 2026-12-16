@@ -76,4 +76,4 @@ claim or a drifted number fails the test suite.
 - CNCF Bangladesh meetup: "The Failover Budget: How long do your users actually wait?" (Nov 21, 2026, Dhaka)
 - APRICOT 2027 submission: "The Failover Budget Equation: measured, not calculated"
 - Article 16: "GSLB: The Failover Budget" (LinkedIn)
-- XERJ Corpus Hub: selected for reference code index
+- XERJ Corpus Hub: corpus live on the hub, with a selected commit f153c59 (4 files, 284 lines), agreed 2026-10-28
