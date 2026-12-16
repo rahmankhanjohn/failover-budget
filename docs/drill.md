@@ -110,30 +110,64 @@ One line in the drill log (template below). One page per drill. Compare across q
 
 ## What your recovery number means for your SLO
 
-99.9% availability allows 526 minutes of downtime per year. Divide that by your measured user-visible recovery time (T3 minus T0) to find how many failovers you can afford:
+99.9% availability allows 525.6 minutes of downtime per year. Divide that by your measured user-visible recovery time (T3 minus T0) to find how many failovers you can afford:
 
-- 2m 16s recovery → about 84 failovers per year (one every 4-5 days)
-- 11m 15s recovery → about 46 failovers per year
-- 1m 29s recovery → about 407 failovers per year
+- 2m 16s recovery: 231 failovers per year (one every 38 hours)
+- 11m 15s recovery: 46 failovers per year
+- 1m 29s recovery: 354 failovers per year
 
-Cutting TTL — usually the largest term — shrinks recovery and raises the number of failovers your budget can absorb. This turns an abstract SLO ("99.9%") into a concrete operational limit you can track drill by drill.
+Cutting TTL, usually the largest term, shrinks recovery and raises the number of failovers your budget can absorb. This turns an abstract SLO ("99.9%") into a concrete operational limit you can track drill by drill.
 
 ## SRE concepts behind the failover budget
 
-**SLI (Service Level Indicator):** user-visible recovery time — `T3 minus T0`, how long your users actually wait after a failover.
+**SLI (Service Level Indicator):** user-visible recovery time, `T3 minus T0`, how long your users actually wait after a failover.
 
 **SLO (Service Level Objective):** your internal reliability target, e.g. 99.9% availability. This is what your engineering team aims for.
 
 **SLA (Service Level Agreement):** an external contract with customers, often with penalties if missed. Your SLO should be stricter than your SLA so you have margin.
 
-**Error budget:** the allowable unreliability derived from your SLO. 99.9% availability leaves 0.1% (526 minutes per year) of error budget. If you burn through it, you pause feature work to fix reliability.
+**Error budget:** the allowable unreliability derived from your SLO. 99.9% availability leaves 0.1% (525.6 minutes per year) of error budget. If you burn through it, you pause feature work to fix reliability.
 
 **How the failover budget maps to SRE:** your measured user-visible recovery is the SLI. Your availability target is the SLO. The number of failovers you can afford per year is your error budget in practice. The drill measures the SLI; the log tracks the trend against the SLO.
+
+## Running it on production DNS
+
+The drill above stops a primary and flips a record on two authorities you
+control. A production zone is a different problem: you do not own the zone, and
+you must not stop anything a user depends on.
+
+The approach that worked here, on 15 December 2026, was a synthetic canary:
+
+- Put a canary name in a live production zone, DNS-only, with a short TTL. The
+  canary points at two endpoints that are yours and that no user depends on.
+- Take the primary endpoint down. Because no user depends on it, the failure is
+  synthetic and no user-impacting outage is caused.
+- Flip the record with whatever update path production gives you. On
+  Cloudflare that was one API PATCH on a single A record. The API latency is
+  part of the measurement, and it is not the same term as the lab's
+  authoritative write.
+- Poll the resolver the way a client would, and record the same timestamps.
+
+Two conditions differ from the lab and have to be stated next to every result.
+The canary name is repeated across runs, so a cache entry can carry over, and
+the probe is usually untuned because you are measuring the path, not tuning the
+detector. The production canary in [MEASURED.md](MEASURED.md) says so next to
+every figure it reports, and the two layers are never pooled.
+
+The drill log carries a `layer` column for exactly this reason. Fill it in with
+`lab` for a drill on a zone you control and `production canary` for a synthetic
+canary on a live zone, and never average the two sets together. One more thing
+to watch when you write a canary row: the three terms in a lab row add up to
+the recovery, because the authoritative write is folded into the TTL term. A
+canary's terms may not add up exactly, because the DNS write and the probe gap
+are separate events on that path. Write the terms you measured and let the
+recovery stand on its own, and say in the notes that the terms do not sum.
 
 ## Three things this drill will not tell you
 
 Measured on a three-VM lab, a throwaway zone, and roughly 700 recoveries across
-nine vantage and client paths. The numbers are in
+lab, public and consumer paths, plus a production DNS canary measured
+separately. The numbers are in
 [MEASURED.md](MEASURED.md); these are the three procedural lessons.
 
 **1. Hold the failover past the TTL.** If you restore the primary before the

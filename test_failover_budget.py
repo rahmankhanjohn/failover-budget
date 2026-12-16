@@ -176,6 +176,36 @@ class TestPlainWords(unittest.TestCase):
         self.assertIn(fb.PLAIN['cache'], text)
 
 
+class TestAnnualErrorBudget(unittest.TestCase):
+    """The annual budget is the exact 0.1% of a 365-day year.
+
+    The tool and the APRICOT deck have to quote the same number. A rounded
+    526 minutes turns a measured 56.426 s recovery into 559 failovers a year;
+    the exact 525.6 minutes gives 558, which is the figure the deck states.
+    The count floors, so multiplying the stated share by the stated count
+    never reaches 100% of the budget.
+    """
+
+    @staticmethod
+    def _render(total):
+        result = {
+            'probe_detection_seconds': 12.492,
+            'remaining_ttl_seconds': 43.059,
+            'cache_propagation_seconds': total - 55.551,
+            'user_visible_recovery_seconds': total,
+        }
+        return fb.render(result, 5, 3, 60)
+
+    def test_annual_budget_is_stated_to_one_decimal(self):
+        self.assertIn('525.6 min/year', self._render(56.426))
+
+    def test_lab_recovery_allows_558_failovers_a_year(self):
+        self.assertIn('558 failovers a year', self._render(56.426))
+
+    def test_production_canary_recovery_allows_503_failovers_a_year(self):
+        self.assertIn('503 failovers a year', self._render(62.603))
+
+
 class TestResolverDiscovery(unittest.TestCase):
     def test_auto_returns_a_usable_list(self):
         resolvers = fb.resolver_list('auto')

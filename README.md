@@ -7,7 +7,7 @@
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
-![Tests: 35](https://img.shields.io/badge/tests-35%20passing-brightgreen.svg)
+![Tests: 53](https://img.shields.io/badge/tests-53%20passing-brightgreen.svg)
 ![Release: v1.6](https://img.shields.io/badge/release-v1.6-blue.svg)
 [![GitHub stars](https://img.shields.io/github/stars/rahmankhanjohn/failover-budget?style=social)](https://github.com/rahmankhanjohn/failover-budget/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/rahmankhanjohn/failover-budget/main)](https://github.com/rahmankhanjohn/failover-budget/commits/main)
@@ -54,27 +54,42 @@ instruments.**
 ## The evidence
 
 This tool did not come from a whiteboard. A three-VM lab, a disposable delegated
-zone and a repeatable drill produced roughly 700 measured recoveries across nine
-vantage and client paths. All of it, with method and caveats, is in
-[docs/MEASURED.md](docs/MEASURED.md).
+zone and a repeatable drill produced roughly 700 measured recoveries across lab,
+public and consumer paths. A synthetic canary on a live production DNS zone was
+measured separately on 15 December 2026. All of it, with method and caveats, is
+in [docs/MEASURED.md](docs/MEASURED.md).
 
 Headline findings:
 
 | Finding | Number |
 |---|---|
-| Post-DNS tail (cache holdover) | **0.000 s in every run of every path** |
-| Public resolver medians, four operators, 80 runs | agree within 31 ms at 47.1 s |
+| Post-DNS tail (cache holdover) | **0.000 s in the final public, local, TTL-arm, curl, browser, mobile and production-canary sets** |
+| The one measured exception | Public DoH at TTL 60, a 0.224 s to 0.257 s median tail |
+| Public resolver medians, four operators, 80 final runs plus 20 validation | agree within 31 ms at 47.1 s |
 | Address memory in a 60 s TTL run | 43.1 s, not 60 s |
 | TTL 600 against TTL 60, 20 runs each | 524.5 s against 44.2 s, a measured 11.9x |
-| Query load, TTL 60 against 600 | measured 8.1x, not the arithmetic 10x |
+| Query load, TTL 60 against 600 | measured 8.2x, not the arithmetic 10x |
 | Google DoH against local resolver, TTL 60 | 14.1 s against 44.2 s |
-| A DoH client's hold at TTL 600 | 17 to 19 s. The TTL does not govern it |
+| Production canary, 20 final runs plus 1 validation | 62.603 s median recovery, 0.000 s post-DNS tail |
+| A DoH client's hold at TTL 600 | about 17 s. The TTL does not govern it |
 
-That last row is the one worth reading twice. A local resolver held a dead address
-for 524 s of a 600 s TTL. Two public DoH resolvers dropped it in 17 to 19 s, the
+The DoH row is the one worth reading twice. A local resolver held a dead address
+for 524 s of a 600 s TTL. Two public DoH resolvers dropped it in about 17 s, the
 same as at TTL 60. **Shortening the TTL reaches clients using a resolver you run.
 It does nothing measurable for a client on a public DoH resolver**, where the hold
 is that resolver's revalidation policy.
+
+## Two evidence layers
+
+| Layer | Where it ran | What it can say |
+|---|---|---|
+| Lab drill | Three VMs, a disposable delegated zone, a PowerDNS controller | The full decomposition of the equation and the TTL scaling, on a zone that belongs to nobody |
+| Production canary | A synthetic canary name on a live production DNS zone | That the post-DNS tail behaves the same way on production DNS. It is not a production outage measurement |
+
+**The two layers are never pooled.** The lab drill flipped both
+authorities with a PowerDNS controller. The production canary flipped one A
+record with a Cloudflare API PATCH, on a repeated canary hostname, with an
+untuned probe. Their medians are reported side by side and never added together.
 
 ## The fifteen minute drill
 
@@ -127,9 +142,10 @@ published in that release's notes, next to the download link. Compare it locally
 Get-FileHash failover-budget.exe -Algorithm SHA256
 ```
 
-`dist/SHA256SUMS.txt` in this repository carries the same hash for the build that
-shipped in the matching release tag, and is regenerated on every build. If the
-hash you compute does not match the release notes, do not run the file.
+`dist/SHA256SUMS.txt` carries the same hash for the build that shipped in the
+matching release tag. The build script regenerates it on every build, and it is
+not committed to the repository. If the hash you compute does not match the
+release notes, do not run the file.
 
 To build it yourself from source:
 
@@ -189,7 +205,7 @@ Cache hold measurement
 
 **Measured on this repository's own lab: a DoH resolver is a different animal.**
 The cache-hold measure assumes a resolver that honours the record's TTL. Two public
-DoH resolvers did not, at TTL 600, holding a dead address for 17 to 19 s against a
+DoH resolvers did not, at TTL 600, holding a dead address for about 17 s against a
 local resolver's 524 s. If your users resolve over DoH, measure that path
 separately and do not carry a TTL-derived number into it.
 
@@ -206,17 +222,20 @@ $ python3 failover_budget.py --probe-interval 5 --fall-threshold 3 --ttl 600 --c
 ```
 Failover budget
 ==============================================================
-  Probe detection            15s    2.2%   5s interval x 3 failures
-  Remaining TTL           10m 0s   88.9%   worst case, just after a cache fill
-  Cache propagation        1m 0s    8.9%   resolvers and clients beyond TTL
--------------------------------------------------------------
+  Detection                  15s    2.2%   5s interval x 3 failures
+                                          how long until the load balancer notices
+  Address memory          10m 0s   88.9%   worst case, just after a cache fill
+                                          how long clients keep the old address
+  Cache holdover           1m 0s    8.9%   resolvers and clients beyond TTL
+                                          the part nobody measures
+--------------------------------------------------------------
   User-visible recovery   11m 15s   target 1m 0s
   Result: OVER TARGET by 10m 15s
 
-  At 99.9% availability (526 min/year) this budget allows 46 failovers a year.
+  At 99.9% availability (525.6 min/year) this budget allows 46 failovers a year.
 
   What to change (largest lever first)
-  - TTL is 88% of the budget. Cutting it from 600s to 60s drops recovery to 2m 15s. Trade-off: more DNS query load (rate x TTL).
+  - Address memory is 88% of the budget. Cutting it from 600s to 60s drops recovery to 2m 15s. Trade-off: more DNS query load (rate x TTL).
   - Recovery is 11x your target. Shorter TTLs buy time. If the target stays below 1m 0s, you need Anycast for the TTL term, not another config change.
 
 Console timestamps measure the appliance decision.
@@ -246,7 +265,7 @@ python3 failover_budget.py --ttl 300 && echo ok || echo "failover budget blown"
 
 **Address memory.** The TTL still outstanding when the record changes. Worst case is the full TTL: failure strikes just after a resolver cached the answer, and clients keep landing on the dead site until the record expires. Measured on this lab at 43.1 s of a declared 60 s, because the cache had already held the address for 16.9 s when the flip landed. Shorten TTL on critical records or accept the budget.
 
-**Cache holdover.** Resolvers and clients that do not honour TTL cleanly, plus positive and negative caching layers you do not control. Measure it with a packet capture after TTL expiry rather than guessing. This lab measured it at 0.000 s in every run of every path, which is the single most useful number in the repository: once the resolver's answer changes, the client is served immediately.
+**Cache holdover.** Resolvers and clients that do not honour TTL cleanly, plus positive and negative caching layers you do not control. Measure it with a packet capture after TTL expiry rather than guessing. The lab measured it at 0.000 s in the final public, local, TTL-arm, curl, browser, mobile and production-canary sets, which is the single most useful number in the repository: once the resolver's answer changes, the client is served immediately. Public DoH at TTL 60 is the one measured exception, at a 0.224 s to 0.257 s median tail.
 
 ## Measuring the real number (the drill)
 
@@ -272,23 +291,25 @@ The budget you have never measured is a wish.
 
 ## Why this exists
 
-Submitted to bdNOG22, Cox's Bazar, 11-14 November 2026 — *The Failover Budget Equation: Measuring Real DNS and GSLB Recovery Time*. Presented at the CNCF Bangladesh meetup, 21 November 2026, Dhaka — *The Failover Budget: How long do your users actually wait?*. Submitted to APRICOT 2027, Hong Kong — *The Failover Budget Equation: measured, not calculated*.
+Submitted to bdNOG22, Cox's Bazar, 11-14 November 2026: *The Failover Budget Equation: Measuring Real DNS and GSLB Recovery Time*. Presented at the CNCF Bangladesh meetup, 21 November 2026, Dhaka: *The Failover Budget: How long do your users actually wait?*. Submitted to APRICOT 2027, Hong Kong: *The Failover Budget Equation: measured, not calculated*.
 
 For operators: anycast solves the TTL half of the equation at BGP convergence speed, but it does not replace health awareness. Whatever your steering mechanism, measure the user-visible number, not the appliance one.
 
-For developers: you own the service and you are on call. CNCF cloud native stacks still leave DNS and caching as the blind spot between your observability tools and what users actually experience after failover. This tool gives you a single number — real user-visible recovery — that you can measure on your laptop and track across quarters.
+For developers: you own the service and you are on call. CNCF cloud native stacks still leave DNS and caching as the blind spot between your observability tools and what users actually experience after failover. This tool gives you a single number, real user-visible recovery, that you can measure on your laptop and track across quarters.
 
 ## Tests
 
 ```bash
-python3 -m unittest test_failover_budget -v
+python3 -m unittest discover -p "test_*.py" -v
 ```
 
-34 tests, no dependencies, no network calls in the test suite.
+53 tests, no dependencies, no network calls in the test suite. One file guards
+the measured evidence in this file and in `docs/MEASURED.md`, so a retired claim
+or a drifted number fails the build instead of shipping.
 
 ## Recognition
 
-Selected for the [XERJ Corpus Hub](https://github.com/xerj-org/xerj) — an open index of reference code solutions that AI coding agents consult before writing their own. The runbook and diagnostic additions (commit f153c59) were indexed as a worked reference for DNS and GSLB failover diagnosis.
+Selected for the [XERJ Corpus Hub](https://github.com/xerj-org/xerj), an open index of reference code solutions that AI coding agents consult before writing their own. The runbook and diagnostic additions (commit f153c59) were indexed as a worked reference for DNS and GSLB failover diagnosis.
 
 ## License
 
@@ -301,39 +322,43 @@ MIT
 **For developers:** you own the service and you are on call. CNCF cloud native stacks still leave DNS and caching as the blind spot between your observability tools and what users actually experience after failover. You can run the whole drill on your laptop with no production access.
 
 **Tools and processes it adds value to:**
-- Runbooks — the fifteen-minute drill becomes a repeatable quarterly step
-- On-call playbooks — one number (real user-visible recovery) to page on
-- Dashboards — swap the appliance number for t3 minus t0
-- CI pipelines — exit codes 0 (within target), 1 (over target), 2 (bad input) gate deploys
+- Runbooks: the fifteen-minute drill becomes a repeatable quarterly step
+- On-call playbooks: one number (real user-visible recovery) to page on
+- Dashboards: swap the appliance number for t3 minus t0
+- CI pipelines: exit codes 0 (within target), 1 (over target), 2 (bad input) gate deploys
 
 ## What this means for your SLO
 
-99.9% availability allows 526 minutes of downtime per year. Divide that by your measured user-visible recovery time to find how many failovers you can afford:
+99.9% availability allows 525.6 minutes of downtime per year. Divide that by your measured user-visible recovery time to find how many failovers you can afford:
 
-- 1m 16s recovery → about 415 failovers per year (one every 21 hours)
-- 11m 15s recovery → about 46 failovers per year
-- 1m 29s recovery → about 355 failovers per year
+- 56.426 s lab recovery: 558 failovers per year
+- 62.603 s production canary recovery: 503 failovers per year
+- 1m 16s recovery: 414 failovers per year (one every 21 hours)
+- 11m 15s recovery: 46 failovers per year
+- 1m 29s recovery: 354 failovers per year
 
-Cutting the TTL term — usually the largest — shrinks recovery and raises the number of failovers your budget can absorb, at a measured query-load cost of about 8x going from 600 s to 60 s. This turns an abstract SLO ("99.9%") into a concrete operational limit you can track drill by drill.
+Cutting the TTL term, usually the largest, shrinks recovery and raises the number of failovers your budget can absorb, at a measured query-load cost of 8.2x going from 600 s to 60 s. This turns an abstract SLO ("99.9%") into a concrete operational limit you can track drill by drill.
 
 Two things this lab measured that are worth carrying into any SLO conversation:
 
 - **This is the failover term of an error budget, not the error budget.** It covers
   only the minutes a user waits because a primary failed and the record had not yet
   moved. Maintenance, deploys and dependency outages are not in it.
-- **A 63 s recovery burns about 2% of a 99.9% year.** Doing it 499 times burns all
-  of it. Which is the whole argument for measuring the term instead of arguing about
-  the console number.
+- **The two layers burn different parts of the same budget.** The lab drill's
+  56.426 s recovery is 0.179% of a 99.9% year, so 558 of them burn all of it.
+  The production canary's 62.603 s median is 0.199%, so 503 of them burn all of
+  it, and 504 would exceed the budget. Which is the whole argument for
+  measuring the term instead of arguing about the console number.
 
 ## SRE concepts behind the failover budget
 
-**SLI (Service Level Indicator):** user-visible recovery time — `t3 minus t0`, how long your users actually wait after a failover.
+**SLI (Service Level Indicator):** user-visible recovery time, `t3 minus t0`, how long your users actually wait after a failover.
 
 **SLO (Service Level Objective):** your internal reliability target, e.g. 99.9% availability. This is what your engineering team aims for.
 
 **SLA (Service Level Agreement):** an external contract with customers, often with penalties if missed. Your SLO should be stricter than your SLA so you have margin.
 
-**Error budget:** the allowable unreliability derived from your SLO. 99.9% availability leaves 0.1% (526 minutes per year) of error budget. If you burn through it, you pause feature work to fix reliability. **Note the scope:** this tool measures only the failover-induced part of that budget, not the whole of it.
+**Error budget:** the allowable unreliability derived from your SLO. 99.9% availability leaves 0.1% (525.6 minutes per year) of error budget. If you burn through it, you pause feature work to fix reliability. **Note the scope:** this tool measures only the failover-induced part of that budget, not the whole of it.
 
 **How the failover budget maps to SRE:** your measured user-visible recovery is the SLI. Your availability target is the SLO. The number of failovers you can afford per year is your error budget in practice. The drill measures the SLI; the log tracks the trend against the SLO.
 

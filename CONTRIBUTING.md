@@ -23,7 +23,9 @@ All tests should pass on Python 3.9 or newer. No install step.
 3. **Every feature needs a test.** Add a test in `test_failover_budget.py` that fails without your change.
 4. **Exit codes matter.** 0 = within target, 1 = over target, 2 = error. Do not break this contract.
 5. **Plain English in output.** Every number carries a plain sentence explaining what it means. No jargon without a gloss.
-6. **No em dashes.** Use periods or commas.
+6. **No em dashes.** Use periods or commas. The same applies to the multiplication sign and the arrow in the published docs: write "11.9x" and "rounds to 414" rather than the symbols.
+7. **Measured evidence stays separate.** A number in `README.md` or `docs/MEASURED.md` traces to a raw log. Lab drill figures and production canary figures are never pooled or added together. If a claim changes, change the data and the claim together, and update `test_measured_docs.py` in the same commit.
+8. **A retired claim stays retired.** `test_measured_docs.py` lists the claims this project has withdrawn. If a figure comes back, explain why the evidence now supports it, and remove the guard only when the explanation is in the commit message.
 
 ## How to contribute
 
