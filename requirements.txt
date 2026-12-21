@@ -1,0 +1,3 @@
+# failover-budget has zero runtime dependencies.
+# It uses only the Python 3.10+ standard library:
+# argparse, json, random, re, socket, struct, subprocess, sys, time
