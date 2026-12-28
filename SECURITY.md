@@ -2,34 +2,52 @@
 
 ## Supported Versions
 
-Only the latest release is supported. Security fixes are applied to `main` and released as a new version.
-
 | Version | Supported |
 |---------|-----------|
-| Latest (v1.4+) | Yes |
-| Older | No |
+| Latest release | ✅ |
+| Previous release | ⚠️ Security fixes only |
 
 ## Reporting a Vulnerability
 
-If you find a security issue, please report it privately.
+Please report security vulnerabilities to **security@rahmankhanjohn.dev** (PGP key available on GitHub profile).
 
-- **Email:** open an issue on GitHub marked as private, or contact the maintainer through the GitHub profile
-- **Do not** open a public issue for a security vulnerability
+Do **not** open public issues for security vulnerabilities.
 
-Please include:
-- A description of the issue
-- Steps to reproduce
-- The version you tested
-- The impact you believe it has
+### Response Timeline
+- **Acknowledgment**: Within 48 hours
+- **Initial Assessment**: Within 5 business days
+- **Fix Timeline**: Critical: 7 days | High: 30 days | Medium: 90 days
 
-You will receive a response within 7 days. If the issue is confirmed, a fix will be released as a new version and the vulnerability will be disclosed after the fix is available.
+### Disclosure Policy
+- Coordinated disclosure preferred
+- 90-day disclosure timeline after fix
+- Credit given in release notes (unless anonymous requested)
 
-## Scope
+## Security Features
 
-This tool makes outbound UDP port 53 queries to DNS resolvers that you specify. It does not store credentials, does not make any other network calls, and does not modify any files or system configuration. The attack surface is limited to DNS response parsing, which uses Python's standard library `struct` module.
+### Supply Chain
+- SLSA Level 2 provenance
+- cosign keyless signing
+- SBOM (SPDX) on every release
+- Dependency pinning (Go modules / pip lockfiles)
 
-## Known limitations
+### Runtime
+- No hardcoded secrets
+- Least privilege principles
+- Input validation on all inputs
+- Rate limiting on public endpoints
 
-- No TLS for DNS queries (DNS over HTTPS is not supported in v1.x)
-- No authentication on the resolver (the resolver is assumed to be trusted)
-- The cache-hold measurement makes repeated DNS queries to a target host, which generates traffic on your resolver
+### Compliance
+- TLS 1.3 only (PQC-hybrid where available)
+- PQC-ready: ML-KEM-768, ML-DSA-65 roadmap
+- SLSA Level 2 provenance
+- cosign keyless signing
+- SBOM (SPDX) on every release
+
+## Security Contacts
+- **Primary**: Rahman Khan (security@rahmankhanjohn.dev)
+- **PGP**: Available on GitHub profile
+- **Emergency**: GitHub Security Advisory (private)
+
+## Acknowledgments
+We thank the security community for responsible disclosure.

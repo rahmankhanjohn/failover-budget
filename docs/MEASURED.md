@@ -3,9 +3,21 @@
 Status: evidence collected December 2026. **These are measurements, with the
 method and the caveats attached to each figure.** Nothing here is a projection.
 
-Roughly 700 complete recoveries were measured across nine vantage and client
-paths. Every path below carries a sample size, and where a path has a single
-run it is labelled as one.
+Roughly 700 complete recoveries were measured across lab, public and consumer
+paths, and a production DNS canary was measured separately. Every path below
+carries a sample size, and where a path has a single run it is labelled as one.
+
+## Two evidence layers
+
+| Layer | Where it ran | DNS update path | Sample |
+|---|---|---|---|
+| Lab drill | Three VMs, a disposable delegated zone, two PowerDNS authorities | Controller flips both authorities, one unique hostname per run | 20 runs per path, 1 where noted |
+| Production canary | A synthetic canary name on a live production DNS zone | Cloudflare API PATCH on one A record, the same canary hostname every run | 20 final runs plus 1 validation |
+
+**The two layers are never pooled.** They share event names, not measurement
+conditions. The production canary's DNS write is Cloudflare API latency, not the
+342 ms authoritative write measured in the lab, and its probe was untuned. Their
+medians are reported side by side and never added together.
 
 ## How to read this
 
@@ -29,6 +41,9 @@ Clients measured: a Python keep-alive client, a curl client using `--write-out`,
 a Chrome browser, and the resolvers of four public operators, two public DoH
 resolvers, three local resolver configurations, a home router and a mobile
 hotspot.
+
+The production canary is measured on its own, on a different zone and a different
+DNS provider. See "The production DNS canary" below.
 
 ### End-to-end runs, keep-alive client
 
@@ -88,15 +103,17 @@ That single run has since been replicated. See the mobile series below.
 
 | Run | Detection |
 |---|---|
-| r020 | 12.470 s |
+| r020 | 12.483 s |
 | v2 | 12.490 s |
 | v3 | 14.560 s |
-| rerun-kp02 / rerun-fr02 | 12.5 / 12.5 s |
+| rerun-kp02 | 12.492 s |
+| rerun-fr02 | 12.486 s |
 
-Five independent runs put detection between 10.7 and 14.6 s, with four of five in
-11-12.5 s. The controller configuration is a 5 s interval and a 3-failure
-threshold, so the geometric expectation is 15 s; measurement lands slightly below
-it because the health check that fails first is the one already in flight.
+Five independent runs put detection between 12.483 s and 14.560 s, with four of
+the five landing between 12.483 s and 12.492 s. The controller configuration is a
+5 s interval and a 3-failure threshold, so the geometric expectation is 15 s;
+measurement lands slightly below it because the health check that fails first is
+the one already in flight.
 
 ## Query load, TTL 600 against TTL 60
 
@@ -112,7 +129,7 @@ identical across both arms.
 | TTL 60 | 1, 9, 9, 9, 9 | 41 |
 
 The resolver refreshed **once per TTL in both arms**: 60 s intervals at TTL 60
-and 600 s at TTL 600. The measured query-rate ratio is **8.1x** on an
+and 600 s at TTL 600. The measured query-rate ratio is **8.2x** on an
 equal-window basis (41 queries against 5, both arms the same length) and 8.5x on
 a first-to-last basis. It is not the arithmetic 10x, and the difference is
 explained below rather than rounded away.
@@ -196,7 +213,7 @@ t2, so each figure is a difference of two timestamps on the client's own clock.
 | Client | n | Median | Spread |
 |---|---|---|---|
 | Browser, Chrome | 20 | 41.249 s | 57.0 s |
-| curl, `--write-out` | 21 | 41.161 s | 1.0 s |
+| curl, `--write-out` | 21 | 41.161 s | 1.4 s |
 | Python, keep-alive | 20 | 43.894 s | 1.5 s |
 
 curl and Python land within 2.7 s of each other and are tight. The browser has
@@ -244,8 +261,10 @@ The reference arm, measured with a local resolver on the same drill at the same
 TTL, is 524.505 s median.
 
 **A DoH client's hold is not governed by the record's TTL.** At TTL 600 the local
-resolver held the stale address for 524 s. Both DoH resolvers dropped it in 17 to
-19 s, matching their own TTL 60 numbers almost exactly.
+resolver held the stale address for 524 s. Both DoH resolvers dropped it in about
+17 s, matching their own TTL 60 numbers almost exactly. The two medians are
+16.938 s and 17.018 s, so the spread between them is 80 ms, not the two-second
+range this file used to quote.
 
 So the deck's advice to shorten the TTL reaches one kind of client. It applies to
 a client resolving through a resolver you run, or one that respects the record's
@@ -274,14 +293,109 @@ with no distribution, so it could equally have been 10 s or 65 s. It now has a
 54.5 s spread and the median sits in a gap between a cluster below 35 s and one
 above 42 s.
 
+## Public resolvers, four operators
+
+Measured on the Azure lab client, `client-a` in eastasia. Each run was one
+complete failover drill with the primary stopped, both authoritative servers
+flipped to the secondary, held past the 60 s TTL, and restored. 100 runs
+completed, zero failures. The figures below were recomputed from the archived
+`probe_stdout.json` files on 13 December 2026.
+
+| Operator | Final n | Median | p95 | Min | Max |
+|---|---|---|---|---|---|
+| Quad9 9.9.9.9 | 20 | 47.109 s | 65.217 s | 21.016 s | 65.346 s |
+| Cloudflare 1.1.1.1 | 20 | 47.140 s | 48.570 s | 47.087 s | 65.221 s |
+| Google 8.8.8.8 | 20 | 47.120 s | 47.713 s | 45.980 s | 47.759 s |
+| OpenDNS 208.67.222.222 | 20 | 47.121 s | 63.611 s | 46.549 s | 65.244 s |
+| Pooled final runs | 80 | 47.127 s | 65.148 s | 21.016 s | 65.346 s |
+
+The series ran 100 completed runs: 80 final runs plus 20 validation runs, five
+validation runs per operator. The four operator medians agree within 31 ms,
+from 47.109 s to 47.140 s. Google is the tight one, with a spread under 2 s, and
+it behaves almost deterministically here. The other three show a cluster above
+60 s, a resolver that had refreshed immediately before the flip and then served
+the stale record for a full additional TTL. Quad9 also has a 21 s run, a cache
+that was already near expiry when the flip landed.
+
+Two caveats travel with these numbers:
+
+- **The metric is client failure to recovery, not t0 to t3.** The drill writes
+  its timings to a single log that is overwritten each run, so `rec_s` could
+  not be derived across the series. Only the client-side interval is computed.
+- **The probe caches for the returned TTL and re-resolves on expiry**, so the
+  first answer after the flip is pinned to cache expiry rather than to the flip
+  instant. That is a valid holdover measurement, but it is not a precise
+  propagation stopwatch.
+
+## The production DNS canary
+
+Measured 2026-12-15. This is the production-path layer, and it is measured on
+its own terms.
+
+- Hostname: `failover-canary.chatter3.com`, in the live `chatter3.com` zone
+- DNS: Cloudflare authoritative, DNS-only, TTL 60
+- Endpoints: two Azure Container Instances answering `canary_endpoint=A` and
+  `canary_endpoint=B`
+- Update path: one Cloudflare API PATCH on the A record, not the lab's
+  PowerDNS controller
+- Probe: 0.5 s poll against a 5 s HTTP timeout, three failed attempts before
+  the flip
+- Resolver: Google Public DNS at 8.8.8.8
+- Sample: 20 final runs plus 1 validation run, stated separately
+
+| Metric | Median | p95 | Min | Max |
+|---|---|---|---|---|
+| Probe detection | 22.435 s | 28.628 s | 16.186 s | 31.581 s |
+| DNS write applied | 6.705 s | 8.614 s | 6.599 s | 11.178 s |
+| Address memory | 30.127 s | 32.032 s | 21.508 s | 36.355 s |
+| Client-visible recovery | 62.603 s | 63.623 s | 58.497 s | 63.780 s |
+| Post-DNS tail | 0.000 s | 0.000 s | 0.000 s | 0.000 s |
+
+Address memory is non-zero in every run. The Cloudflare API PATCH lands inside
+the cache window, so the stale address is held for the remainder of the TTL in
+the same way the lab saw it.
+
+**What this proves.** The post-DNS tail is 0.000 s on a production DNS path.
+Once the resolver's answer changed, the client was served on the next request.
+That is the central claim, reproduced outside the lab.
+
+**What this does not prove, and has to travel with the number.**
+
+- **The DNS update path is different from the lab controller.** The 6.705 s
+  write is Cloudflare API latency, not the 342 ms authoritative write measured
+  in the lab.
+- **Detection is about 22 s here, not 12.5 s.** The probe polls every 0.5 s
+  against a container being stopped, and the 5 s HTTP timeout slows consecutive
+  failure detection. The lab's geometric expectation does not transfer
+  unchanged.
+- **The canary is synthetic.** No user-facing service depended on this
+  hostname, and no user-impacting outage was caused.
+- **The hostname is repeated across runs, not unique.** The lab drill uses a
+  fresh hostname per run so no cache entry carries over. The canary reuses one
+  name, which is a different condition and one more reason the two sets are
+  never pooled.
+- **Endpoint A received a new IP at each restart.** Every run is internally
+  coherent, but the endpoint address has to be supplied per run.
+- **The canary ran at TTL 60 only.** It validates the tail on live DNS. It does
+  not test TTL scaling.
+
+Each run directory holds `attempts.jsonl`, `events.jsonl`, `t0.signal`,
+`dns_update.signal.json`, `provider_response.json`, `environment.json`,
+`summary.json` and `SHA256SUMS`.
+
 ## The single strongest result
 
-**The post-DNS tail measured 0.000 s in every run of every path.** Not a median,
-not a p95, a zero in 100 public resolver runs, 40 DoH runs, 29 local resolver
-runs, 40 TTL-arm runs, 21 curl runs, 20 browser runs and 20 mobile runs.
+**The post-DNS tail measured 0.000 s in the final public, local, TTL-arm, curl,
+browser, mobile and production-canary run sets.** Not a median and not a p95, a
+zero in every run of those sets. Once the resolver's answer changes, the client
+is served immediately, whichever client it is.
 
-Once the resolver's answer changes, the client is served immediately, whichever
-client it is.
+There is one measured exception, and it is stated rather than buried. Public DoH
+at TTL 60 has a post-DNS tail of 0.224 s median at Google and 0.257 s median at
+Cloudflare. The DoH client resolves and then makes a separate HTTP request, so
+the first 200 lands a quarter of a second after the new answer. That is the
+measurement, and it is why this claim is scoped to the sets listed above rather
+than to every path ever measured.
 
 ## An incidental finding worth keeping
 
@@ -302,25 +416,45 @@ of definition:
   catch-up and data reconciliation. A client can be served while all three are
   still running, so none of them belongs in a client-visible number.
 
+## What the numbers cost in an error budget
+
+A 99.9% availability target leaves 0.1% of a 365-day year: 525.6 minutes, or
+31536 seconds, of error budget.
+
+| Layer | Median recovery | Share of a 99.9% year | Failovers that burn the budget |
+|---|---|---|---|
+| Lab drill | 56.426 s | 0.179% | 558 |
+| Production canary | 62.603 s | 0.199% | 503 |
+
+The counts floor, so each stated count is the largest number of failovers that
+fits inside the budget. A 559th lab recovery or a 504th production canary
+recovery exceeds it. The two layers differ because the canary used an API flip
+and an untuned probe, not the lab controller, which is exactly why they are
+reported separately.
+
 ## What is not yet measured
 
 Stated explicitly rather than left implicit:
 
-- **Public resolver distribution.** Measured: 4 operators, 20 final runs each
-  (80 runs, plus 5 validation runs per operator), zero failures. The medians
-  agree within 31 ms at about 47.1 s: Quad9 47.109 s, Cloudflare 47.140 s,
-  Google 47.120 s, OpenDNS 47.121 s. DoH is now measured too, at both TTLs.
-- **CPE TTL clamping.** Measured: dnsmasq default 42.667 s (n=20) and dnsmasq
-  with `min-cache-ttl=300` 42.867 s (n=20) landed within 0.2 s of each other, so
-  the clamp never bound - the holder had already expired before the flip landed.
-  Unbound with `cache-min-ttl:60` (n=24) measured 29.135 s on the same authority
-  and the same TTL. Clamping is reported here only because it was measured.
-- **TTL 600 versus TTL 60.** Measured on the dnsmasq path at 20 runs each, and
-  measured on both DoH providers at TTL 600. **Still open: the TTL arms on the
-  curl, browser and Unbound clients, and the mobile path at TTL 600.**
-- **Real production use.** None. This is a lab drill on a throwaway zone. No
-  production failover figure appears anywhere in this repository, and none should
-  be inferred from the lab numbers above.
+- **The production canary ran at TTL 60 only.** It validates the post-DNS tail
+  on a live production DNS path. It does not test TTL scaling, and it does not
+  exercise the lab's controller path on production DNS.
+- **The TTL arms on the curl, browser and Unbound clients.** Measured on the
+  dnsmasq path at 20 runs each, and on both DoH providers at TTL 600. The
+  mobile path at TTL 600 is still open.
+- **Query load from a second vantage.** Both resolver implementations were
+  measured, from one network.
+
+Two items that were open in an earlier revision of this file are now measured and
+have their own sections above: the public resolver distribution and CPE TTL
+clamping. Clamping is reported only because it was measured. dnsmasq default
+42.667 s at n=20 against dnsmasq with `min-cache-ttl=300` at 42.867 s at n=20,
+within 0.2 s of each other, so the clamp never bound, with Unbound and
+`cache-min-ttl:60` measuring 29.135 s at n=24.
+
+**A user-facing production failover is still not measured.** The production
+canary is synthetic. Its DNS path is production, its service is not, and none
+of its figures should be read as a production outage measurement.
 
 ## Method notes that cost time to learn
 

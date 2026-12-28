@@ -152,11 +152,16 @@ def render(result, probe_interval, fall_threshold, target_seconds):
     else:
         lines.append('  Result: OVER TARGET by %s' % human(total - target_seconds))
     lines.append('')
-    # incidents per year at 99.9 percent
-    annual_minutes = 526
+    # Failovers per year at 99.9% availability. The budget is the exact
+    # 0.1% of a 365-day year (525.6 minutes), not the rounded 526, because
+    # the rounding changes the count: 559 against 558 for a measured
+    # 56.426 s recovery, and 504 against 503 for 62.603 s. The count floors,
+    # so each stated count is the largest number of failovers that still
+    # fits inside the budget.
+    annual_minutes = 525.6
     if total > 0:
         incidents = int(annual_minutes * 60 / total)
-        lines.append('  At 99.9%% availability (526 min/year) this budget allows %d failovers a year.'
+        lines.append('  At 99.9%% availability (525.6 min/year) this budget allows %d failovers a year.'
                      % incidents)
     lines.append('')
     suggestions = build_suggestions(result, probe_interval, fall_threshold, target_seconds)
