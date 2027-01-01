@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 REPOSITORY = 'rahmankhanjohn/failover-budget'
 README = Path(__file__).with_name('README.md')
-IMAGE_MARKDOWN = re.compile(r'!\[([^\]\n]*)\]\(\s*<?([^\s)<>]+)>?[^)\n]*\)')
+IMAGE_MARKDOWN = re.compile(r'!\[((?:\\.|[^\]\\\n])*)\]\(\s*<?([^\s)<>]+)>?[^)\n]*\)')
 NON_SHIELDS_BADGES = {
     'Tests': f'https://github.com/{REPOSITORY}/actions/workflows/test.yml/badge.svg',
     'XERJ Corpus Hub contributor': 'https://hub.xerj.org/contributors/rahmankhanjohn/badge.svg',
