@@ -7,7 +7,8 @@
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
-![Tests: 54](https://img.shields.io/badge/tests-54%20passing-brightgreen.svg)
+![Tests: 70](https://img.shields.io/badge/tests-70%20passing-brightgreen.svg)
+[![Coverage: 67%](https://img.shields.io/badge/coverage-67%25-blue.svg)](docs/COVERAGE.md)
 ![Release: v1.6](https://img.shields.io/badge/release-v1.6-blue.svg)
 [![GitHub stars](https://img.shields.io/github/stars/rahmankhanjohn/failover-budget?style=social)](https://github.com/rahmankhanjohn/failover-budget/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/rahmankhanjohn/failover-budget/main)](https://github.com/rahmankhanjohn/failover-budget/commits/main)
@@ -303,9 +304,14 @@ For developers: you own the service and you are on call. CNCF cloud native stack
 python3 -m unittest discover -p "test_*.py" -v
 ```
 
-54 tests, no dependencies, no network calls in the test suite. One file guards
+70 tests, no dependencies, no network calls in the test suite. One file guards
 the measured evidence in this file and in `docs/MEASURED.md`, so a retired claim
 or a drifted number fails the build instead of shipping.
+
+CI measures coverage on every push to `main` and every pull request to it. The
+build fails if the coverage badge above differs from that measurement, or if
+[docs/COVERAGE.md](docs/COVERAGE.md) does not name every function with untested
+code.
 
 ## Recognition
 

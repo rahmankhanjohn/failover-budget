@@ -15,11 +15,14 @@ Also measures real DNS cache hold of a resolver using a minimal UDP DNS client (
 
 - failover_budget.py: main CLI tool, argparse, budget calculation, cache measurement, interactive mode
 - runbook.py: operator runbook (7 steps) and diagnostic decision tree
-- test_failover_budget.py: 37 tool tests
+- test_failover_budget.py: 45 tool tests
 - test_measured_docs.py: 15 guards on the published measured evidence
 - test_readme_badges.py: badge URL check
+- test_check_coverage.py: 8 tests of the coverage check
+- check_coverage.py: CI check that the published coverage equals the measured one
 - docs/MEASURED.md: every measured figure, with method and caveats
 - docs/drill.md: the drill procedure
+- docs/COVERAGE.md: what the coverage number covers, and the code no test runs
 
 ## Measured evidence
 
