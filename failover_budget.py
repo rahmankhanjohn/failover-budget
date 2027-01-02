@@ -290,9 +290,9 @@ def parse_answer_ttls(data):
         off = _skip_name(data, off) + 4
     ttls = []
     for _ in range(ancount):
+        off = _skip_name(data, off)
         if off + 10 > len(data):
             break
-        off = _skip_name(data, off)
         rtype, rclass, ttl, rdlen = struct.unpack('!HHIH', data[off:off + 10])
         off += 10
         if rtype in (1, 28) and rclass == 1:

@@ -1,0 +1,19 @@
+# Coverage for the CI report (see docs/COVERAGE.md). The tool itself never
+# needs the coverage package.
+[run]
+branch = True
+# Every Python file in the repository, so a new module that no test imports
+# shows up as 0% instead of being left out.
+source = .
+omit =
+    test_*.py
+    check_coverage.py
+    .venv/*
+    venv/*
+# Some tests start failover_budget.py as a separate process. Count those too.
+parallel = True
+patch = subprocess
+
+[report]
+# Also find files in folders that have no __init__.py.
+include_namespace_packages = True

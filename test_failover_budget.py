@@ -5,6 +5,7 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 import failover_budget as fb
 
@@ -81,6 +82,55 @@ class TestDNS(unittest.TestCase):
 
     def test_parse_handles_truncated_response(self):
         self.assertEqual(fb.parse_answer_ttls(b'\x00' * 4), [])
+
+
+class TestDNSResponseEdgeCases(unittest.TestCase):
+    """Replies that are legal but unusual, and replies that are damaged."""
+
+    QUESTION = b'\x07example\x03com\x00' + struct.pack('!HH', 1, 1)
+    POINTER = b'\xc0\x0c'
+
+    @staticmethod
+    def _record(name, rtype, ttl, rdata, rclass=1):
+        return name + struct.pack('!HHIH', rtype, rclass, ttl, len(rdata)) + rdata
+
+    def _reply(self, *records):
+        header = struct.pack('!HHHHHH', 1, 0x8180, 1, len(records), 0, 0)
+        return header + self.QUESTION + b''.join(records)
+
+    def test_reply_without_answers(self):
+        self.assertEqual(fb.parse_answer_ttls(self._reply()), [])
+
+    def test_aaaa_record_counts(self):
+        data = self._reply(self._record(self.POINTER, 28, 120, b'\x00' * 16))
+        self.assertEqual(fb.parse_answer_ttls(data), [120])
+
+    def test_answer_name_written_out_in_full(self):
+        data = self._reply(self._record(b'\x07example\x03com\x00', 1, 90, b'\x01\x02\x03\x04'))
+        self.assertEqual(fb.parse_answer_ttls(data), [90])
+
+    def test_cname_chain_returns_the_address_ttls_only(self):
+        data = self._reply(
+            self._record(self.POINTER, 5, 3600, b'\x03www\xc0\x0c'),
+            self._record(b'\xc0\x29', 1, 60, b'\x01\x02\x03\x04'),
+            self._record(b'\xc0\x29', 1, 45, b'\x05\x06\x07\x08'))
+        self.assertEqual(fb.parse_answer_ttls(data), [60, 45])
+
+    def test_other_record_class_is_ignored(self):
+        data = self._reply(self._record(self.POINTER, 1, 60, b'\x01\x02\x03\x04', rclass=3))
+        self.assertEqual(fb.parse_answer_ttls(data), [])
+
+    def test_reply_cut_at_any_byte_keeps_the_ttls_before_the_cut(self):
+        first = self._record(self.POINTER, 1, 300, b'\x01\x02\x03\x04')
+        second = self._record(b'\x07example\x03com\x00', 1, 60, b'\x05\x06\x07\x08')
+        data = self._reply(first, second)
+        # Every TTL is followed by two bytes of data length and four of address.
+        first_ends = len(data) - len(second) - 4
+        second_ends = len(data) - 4
+        for size in range(len(data) + 1):
+            expected = [300] * (size >= first_ends) + [60] * (size >= second_ends)
+            with self.subTest(size=size):
+                self.assertEqual(fb.parse_answer_ttls(data[:size]), expected)
 
 
 class TestMeasureCacheHold(unittest.TestCase):
@@ -219,6 +269,24 @@ class TestResolverDiscovery(unittest.TestCase):
         # Just ensure the function runs and returns something
         resolvers = fb.discover_resolvers()
         self.assertTrue(resolvers)
+
+
+class TestResolvConf(unittest.TestCase):
+    """Fixed input, so the result does not depend on this machine's DNS setup."""
+
+    def _discover(self, **opened):
+        with mock.patch.object(fb.sys, 'platform', 'linux'), \
+                mock.patch('builtins.open', **opened):
+            return fb.discover_resolvers()
+
+    def test_private_first_then_public_then_missing_fallbacks(self):
+        text = ('# comment\nsearch example.com\nnameserver\nnameserver fe80::1\n'
+                'nameserver 1.1.1.1\nnameserver 192.168.1.1\n')
+        self.assertEqual(self._discover(new=mock.mock_open(read_data=text)),
+                         ['192.168.1.1', '1.1.1.1', '8.8.8.8', '9.9.9.9'])
+
+    def test_unreadable_file_leaves_the_fallbacks(self):
+        self.assertEqual(self._discover(side_effect=OSError), fb.FALLBACK_RESOLVERS)
 
 
 class TestCLI(unittest.TestCase):

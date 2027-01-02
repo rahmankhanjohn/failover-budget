@@ -6,3 +6,6 @@ venv/
 build/
 dist/
 *.spec
+.coverage
+.coverage.*
+coverage.json

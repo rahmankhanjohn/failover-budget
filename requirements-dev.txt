@@ -1,0 +1,3 @@
+# Only for the coverage report (docs/COVERAGE.md). Neither the tool nor its
+# tests need this file: both run on the Python standard library alone.
+coverage==7.18.1
